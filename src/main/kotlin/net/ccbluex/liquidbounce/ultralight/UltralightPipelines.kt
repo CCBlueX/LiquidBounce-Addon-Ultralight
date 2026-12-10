@@ -169,7 +169,9 @@ internal object UltralightPipelines {
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withCull(false)
             .withDepthStencilState(Optional.empty())
-            .withColorTargetState(ColorTargetState(Optional.ofNullable(key.blend), key.target, ColorTargetState.WRITE_ALL))
+            .withColorTargetState(
+                ColorTargetState(Optional.ofNullable(key.blend), key.target, ColorTargetState.WRITE_ALL)
+            )
             .build()
     }
 

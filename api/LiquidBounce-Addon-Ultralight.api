@@ -1,0 +1,5 @@
+public final class net/ccbluex/liquidbounce/ultralight/UltralightAddon : net/ccbluex/liquidbounce/features/addon/LiquidBounceAddon {
+	public fun <init> ()V
+	public fun onInitialize ()V
+}
+
