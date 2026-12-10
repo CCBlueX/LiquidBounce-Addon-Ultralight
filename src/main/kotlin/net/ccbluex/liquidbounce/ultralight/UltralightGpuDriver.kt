@@ -284,7 +284,13 @@ internal class UltralightGpuDriver : UltralightGPUDriver, AutoCloseable {
         }
     }
 
-    private fun draw(pass: RenderPass, command: UlCommand, target: Texture, geometry: Geometry, uniforms: GpuBufferSlice) {
+    private fun draw(
+        pass: RenderPass,
+        command: UlCommand,
+        target: Texture,
+        geometry: Geometry,
+        uniforms: GpuBufferSlice
+    ) {
         val state = command.state()
 
         if (state.enableScissor()) {
@@ -345,8 +351,9 @@ internal class UltralightGpuDriver : UltralightGPUDriver, AutoCloseable {
         }
 
         val premultiplied = UltralightPipelines.premultiplied
-        return if (source == BlendFactor.ONE && destination == BlendFactor.ONE_MINUS_SRC_ALPHA &&
-            operation == BlendOp.ADD) premultiplied else BlendFunction(source, destination, operation)
+        val isPremultiplied = source == BlendFactor.ONE && destination == BlendFactor.ONE_MINUS_SRC_ALPHA &&
+            operation == BlendOp.ADD
+        return if (isPremultiplied) premultiplied else BlendFunction(source, destination, operation)
     }
 
     private fun blendFactor(factor: UlBlendFactor) = when (factor) {
@@ -499,24 +506,7 @@ internal class UltralightGpuDriver : UltralightGPUDriver, AutoCloseable {
                 UlBitmapFormat.BGRA8_UNORM_SRGB, UlBitmapFormat.A8_UNORM -> {
                     val staging = encoder.transientMemory()
                         .allocateStaging(width * height * 4L, 4L, GpuBuffer.USAGE_COPY_SRC)
-                    staging.use {
-                        val target = it.data().order(ByteOrder.LITTLE_ENDIAN)
-                        for (y in rect.top until rect.bottom) {
-                            for (x in rect.left until rect.right) {
-                                val offset = y * rowBytes + x * bpp
-                                if (format == UlBitmapFormat.A8_UNORM) {
-                                    target.putInt(source.get(offset).toInt() shl 24)
-                                } else {
-                                    // Swaps blue and red
-                                    val bgra = source.getInt(offset)
-                                    target.putInt(
-                                        (bgra and 0xFF00FF00.toInt()) or ((bgra ushr 16) and 0xFF) or
-                                            ((bgra and 0xFF) shl 16)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    staging.use { copyAsRgba(bitmap, source, rect, it.data().order(ByteOrder.LITTLE_ENDIAN)) }
                     encoder.copyBufferToTexture(
                         staging.slice(), 0, 0, width, height,
                         texture.texture, rect.left, rect.top, width, height, 0, 0
@@ -530,6 +520,27 @@ internal class UltralightGpuDriver : UltralightGPUDriver, AutoCloseable {
                     encoder.copyBufferToTexture(
                         staging, rect.left, 0, rowBytes / bpp, height,
                         texture.texture, rect.left, rect.top, width, height, 0, 0
+                    )
+                }
+            }
+        }
+    }
+
+    private fun copyAsRgba(bitmap: UltralightBitmap, source: ByteBuffer, rect: IntRect, target: ByteBuffer) {
+        val format = bitmap.format()
+        val bpp = format.bytesPerPixel()
+        val rowBytes = bitmap.rowBytes().toInt()
+        for (y in rect.top until rect.bottom) {
+            for (x in rect.left until rect.right) {
+                val offset = y * rowBytes + x * bpp
+                if (format == UlBitmapFormat.A8_UNORM) {
+                    target.putInt(source.get(offset).toInt() shl 24)
+                } else {
+                    // Swaps blue and red
+                    val bgra = source.getInt(offset)
+                    target.putInt(
+                        (bgra and 0xFF00FF00.toInt()) or ((bgra ushr 16) and 0xFF) or
+                            ((bgra and 0xFF) shl 16)
                     )
                 }
             }

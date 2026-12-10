@@ -50,7 +50,7 @@ for (const name of ['HTMLMediaElement', 'HTMLAudioElement', 'HTMLVideoElement'])
  * backend drives Ultralight on.
  */
 @Suppress("TooManyFunctions")
-class UltralightBrowser internal constructor(
+internal class UltralightBrowser(
     private val backend: UltralightBrowserBackend,
     url: String,
     viewport: BrowserViewport,

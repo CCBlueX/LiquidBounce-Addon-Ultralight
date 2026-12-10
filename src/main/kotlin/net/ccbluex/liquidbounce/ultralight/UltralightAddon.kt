@@ -6,7 +6,7 @@ import net.ccbluex.liquidbounce.integration.backend.BrowserBackendProvider
 /**
  * Offers Ultralight as the browser of the client's interface, next to Chromium.
  */
-class UltralightAddon : LiquidBounceAddon() {
+public class UltralightAddon : LiquidBounceAddon() {
 
     override fun onInitialize() {
         registerBrowserBackend(

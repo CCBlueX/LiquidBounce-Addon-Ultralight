@@ -26,7 +26,10 @@ class UltralightGameTest : FabricClientGameTest {
         context.input.resizeWindow(1600, 900)
 
         // Nothing was picked yet, so the client asks before it loads either browser; it takes keys once its text shows
-        context.waitFor({ it.gui.screen() is BrowserSelectionScreen && Splash.isSettled(SplashTimeline.Phase.CHOICE) }, 20 * 120)
+        context.waitFor(
+            { it.gui.screen() is BrowserSelectionScreen && Splash.isSettled(SplashTimeline.Phase.CHOICE) },
+            20 * 120
+        )
         context.waitTicks(20)
         context.takeScreenshot("Selection")
 
@@ -49,7 +52,10 @@ class UltralightGameTest : FabricClientGameTest {
         context.client { client ->
             client.gui.setScreen(CustomStandaloneMinecraftScreen(CustomScreenType.CLICK_GUI))
         }
-        context.waitFor({ (it.gui.screen() as? CustomStandaloneMinecraftScreen)?.browser?.state is BrowserState.Success }, 20 * 60)
+        context.waitFor(
+            { (it.gui.screen() as? CustomStandaloneMinecraftScreen)?.browser?.state is BrowserState.Success },
+            20 * 60
+        )
         context.waitTicks(60)
         context.takeScreenshot("ClickGui")
 

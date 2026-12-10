@@ -37,7 +37,7 @@ import java.net.URLClassLoader
  * @see <a href="https://ultralig.ht">Ultralight</a>
  * @see <a href="https://github.com/CCBlueX/ultralight-java-reborn">Ultralight Java Reborn</a>
  */
-class UltralightBrowserBackend : BrowserBackend, EventListener {
+internal class UltralightBrowserBackend : BrowserBackend, EventListener {
 
     private val folder = ConfigSystem.rootFolder.resolve("ultralight")
 
