@@ -26,6 +26,8 @@ flowchart LR
 - Ultralight draws through `UltralightGpuDriver` straight into textures of the game's renderer, on OpenGL and on
   Vulkan. Its shaders are read from the downloaded SDK by `UltralightPipelines`; they may only be used with
   Ultralight and are never committed.
+- A view's display id is the frame rate of its browser's setting. `update()` refreshes a display when its interval
+  has passed and only renders then. Ultralight itself animates at 60 frames a second at most.
 - Neither Ultralight nor the natives of Ultralight Java Reborn are in the jar. `UltralightRuntime` downloads the SDK
   from Ultralight and the natives from maven.ccbluex.net at the first start, into `LiquidBounce/ultralight/libraries`
   or `LB_BROWSER_LIBRARIES`. The Linux and Windows SDKs need 7-Zip-JBinding to unpack, the macOS one Commons Compress.

@@ -2,6 +2,7 @@ package net.ccbluex.liquidbounce.ultralight.backend
 
 import java.io.File
 import java.net.URLClassLoader
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.integration.backend.BrowserBackend
@@ -68,6 +69,8 @@ internal class UltralightBrowserBackend : BrowserBackend, EventListener {
     override val isInitialized: Boolean
         get() = rendererInstance != null
     override val browsers = mutableListOf<UltralightBrowser>()
+
+    private val nextRefresh = Int2LongOpenHashMap().apply { defaultReturnValue(Long.MIN_VALUE) }
     override val supportsIncognito = true
 
     override fun makeDependenciesAvailable(taskManager: TaskManager, whenAvailable: () -> Unit) {
@@ -145,9 +148,21 @@ internal class UltralightBrowserBackend : BrowserBackend, EventListener {
 
         try {
             renderer.update()
-            renderer.refreshDisplay(0)
-            // Draws the pages through the GPU driver
-            renderer.render()
+
+            val now = System.nanoTime()
+            var isDue = false
+            for (browser in browsers) {
+                val fps = browser.fps
+                if (now >= nextRefresh.get(fps)) {
+                    nextRefresh.put(fps, now + 1_000_000_000L / fps)
+                    renderer.refreshDisplay(fps)
+                    isDue = true
+                }
+            }
+            if (isDue) {
+                // Draws the pages through the GPU driver
+                renderer.render()
+            }
         } catch (e: Exception) {
             logger.error("Failed to render the browsers", e)
         }
