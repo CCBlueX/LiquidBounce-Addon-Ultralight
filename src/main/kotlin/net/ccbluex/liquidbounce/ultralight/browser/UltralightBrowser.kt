@@ -39,6 +39,22 @@ private const val SCROLL_STEP = 50
 /**
  * Ultralight's WebKit is built without media elements, but pages still check for them, Svelte for example.
  */
+private const val URL_MARKER = "liquidbounce-url:"
+
+private const val URL_SCRIPT = """
+for (const name of ['pushState', 'replaceState']) {
+    const original = history[name];
+    history[name] = function (...values) {
+        const result = original.apply(this, values);
+        console.debug('$URL_MARKER' + location.href);
+        return result;
+    };
+}
+for (const type of ['hashchange', 'popstate']) {
+    addEventListener(type, () => console.debug('$URL_MARKER' + location.href));
+}
+"""
+
 private const val MEDIA_ELEMENTS_SCRIPT = """
 for (const name of ['HTMLMediaElement', 'HTMLAudioElement', 'HTMLVideoElement']) {
     if (typeof window[name] === 'undefined') {
@@ -299,6 +315,7 @@ internal class UltralightBrowser(
             // Runs before any script of the page
             if (isMainFrame) {
                 view.evaluateScript(MEDIA_ELEMENTS_SCRIPT)
+                view.evaluateScript(URL_SCRIPT)
             }
         }
 
@@ -343,6 +360,11 @@ internal class UltralightBrowser(
             columnNumber: Long,
             sourceId: String
         ) {
+            if (message.startsWith(URL_MARKER)) {
+                currentUrl = message.removePrefix(URL_MARKER)
+                return
+            }
+
             val text = "[console] $message ($sourceId:$lineNumber:$columnNumber)"
             if (level == UlMessageLevel.ERROR || level == UlMessageLevel.WARNING) {
                 logger.warn(text)
