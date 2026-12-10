@@ -9,6 +9,7 @@ import net.ccbluex.liquidbounce.integration.screen.ScreenManager
 import net.ccbluex.liquidbounce.integration.screen.impl.CustomStandaloneMinecraftScreen
 import net.ccbluex.liquidbounce.integration.theme.ThemeManager
 import net.ccbluex.liquidbounce.render.splash.Splash
+import net.ccbluex.liquidbounce.render.splash.SplashPhaseScreen
 import net.ccbluex.liquidbounce.render.splash.SplashTimeline
 import net.ccbluex.liquidbounce.ultralight.UltralightBrowserBackend
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
@@ -43,6 +44,7 @@ class UltralightGameTest : FabricClientGameTest {
         check(BrowserBackendManager.backend is UltralightBrowserBackend) {
             "The client uses ${BrowserBackendManager.backend} instead of Ultralight"
         }
+        context.waitFor({ it.gui.screen() !is SplashPhaseScreen && it.gui.overlay() == null }, 20 * 60)
         // The title page animates in
         context.waitTicks(60)
         context.takeScreenshot("Title")
