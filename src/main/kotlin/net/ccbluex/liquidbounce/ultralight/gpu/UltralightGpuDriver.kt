@@ -1,4 +1,4 @@
-package net.ccbluex.liquidbounce.ultralight
+package net.ccbluex.liquidbounce.ultralight.gpu
 
 import com.mojang.blaze3d.buffers.Std140Builder
 import com.mojang.blaze3d.systems.RenderSystem

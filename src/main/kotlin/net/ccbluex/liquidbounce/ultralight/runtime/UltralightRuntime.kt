@@ -1,4 +1,4 @@
-package net.ccbluex.liquidbounce.ultralight
+package net.ccbluex.liquidbounce.ultralight.runtime
 
 import com.google.gson.JsonParser
 import net.ccbluex.liquidbounce.integration.task.type.Task

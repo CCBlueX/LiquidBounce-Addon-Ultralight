@@ -11,7 +11,7 @@ import net.ccbluex.liquidbounce.integration.theme.ThemeManager
 import net.ccbluex.liquidbounce.render.splash.Splash
 import net.ccbluex.liquidbounce.render.splash.SplashPhaseScreen
 import net.ccbluex.liquidbounce.render.splash.SplashTimeline
-import net.ccbluex.liquidbounce.ultralight.UltralightBrowserBackend
+import net.ccbluex.liquidbounce.ultralight.backend.UltralightBrowserBackend
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.Minecraft

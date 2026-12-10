@@ -1,5 +1,7 @@
-package net.ccbluex.liquidbounce.ultralight
+package net.ccbluex.liquidbounce.ultralight.backend
 
+import java.io.File
+import java.net.URLClassLoader
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.integration.backend.BrowserBackend
@@ -7,6 +9,13 @@ import net.ccbluex.liquidbounce.integration.backend.browser.BrowserSettings
 import net.ccbluex.liquidbounce.integration.backend.browser.BrowserViewport
 import net.ccbluex.liquidbounce.integration.backend.input.InputAcceptor
 import net.ccbluex.liquidbounce.integration.task.TaskManager
+import net.ccbluex.liquidbounce.ultralight.browser.UltralightBrowser
+import net.ccbluex.liquidbounce.ultralight.gpu.UltralightGpuDriver
+import net.ccbluex.liquidbounce.ultralight.gpu.UltralightPipelines
+import net.ccbluex.liquidbounce.ultralight.platform.UltralightClipboardBridge
+import net.ccbluex.liquidbounce.ultralight.platform.UltralightFilesystemBridge
+import net.ccbluex.liquidbounce.ultralight.platform.UltralightLoggerBridge
+import net.ccbluex.liquidbounce.ultralight.runtime.UltralightRuntime
 import net.ccbluex.liquidbounce.utils.client.env
 import net.ccbluex.liquidbounce.utils.client.error.ErrorHandler
 import net.ccbluex.liquidbounce.utils.client.mc
@@ -22,8 +31,6 @@ import net.janrupf.ujr.core.platform.option.std.CommonPlatformOptions
 import net.janrupf.ujr.platform.jni.JniPlatformOptions
 import net.janrupf.ujr.platform.jni.UJRJniPlatformProviderFactory
 import org.apache.logging.log4j.LogManager
-import java.io.File
-import java.net.URLClassLoader
 
 /**
  * A lightweight browser backend based on Ultralight, a WebKit based HTML renderer made for games.
