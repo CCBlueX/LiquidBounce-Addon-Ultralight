@@ -1,4 +1,4 @@
-package net.ccbluex.liquidbounce.ultralight
+package net.ccbluex.liquidbounce.ultralight.gpu
 
 import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout

@@ -1,4 +1,4 @@
-package net.ccbluex.liquidbounce.ultralight
+package net.ccbluex.liquidbounce.ultralight.platform
 
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.janrupf.ujr.api.UltralightResources

@@ -1,4 +1,4 @@
-package net.ccbluex.liquidbounce.ultralight
+package net.ccbluex.liquidbounce.ultralight.browser
 
 import com.mojang.blaze3d.systems.RenderSystem
 import net.ccbluex.liquidbounce.integration.backend.BrowserTexture
@@ -11,6 +11,7 @@ import net.ccbluex.liquidbounce.integration.backend.browser.GlobalBrowserSetting
 import net.ccbluex.liquidbounce.integration.backend.input.InputAcceptor
 import net.ccbluex.liquidbounce.integration.backend.input.InputHandler
 import net.ccbluex.liquidbounce.integration.backend.input.InputListener
+import net.ccbluex.liquidbounce.ultralight.backend.UltralightBrowserBackend
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.janrupf.ujr.api.UltralightMouseEventBuilder
 import net.janrupf.ujr.api.UltralightScrollEventBuilder
