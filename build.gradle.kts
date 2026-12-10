@@ -50,6 +50,9 @@ loom.runs.named("clientGameTest") {
     // the log when CI is set.
     systemProperties.put("fabric.noGui", "true")
     environmentVars.put("CI", "true")
+    for (part in listOf("deeplearning", "chat", "discord")) {
+        systemProperties.put("net.ccbluex.liquidbounce.$part.skip", "true")
+    }
 }
 
 // The run directory is wiped before every run and the client then downloads Ultralight into it. Point it at a
