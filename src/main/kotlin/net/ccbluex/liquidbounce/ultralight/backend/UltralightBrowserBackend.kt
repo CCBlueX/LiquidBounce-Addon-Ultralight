@@ -192,6 +192,12 @@ internal class UltralightBrowserBackend : BrowserBackend, EventListener {
     ) = UltralightBrowser(this, url, position, settings, priority, incognito, inputAcceptor)
         .apply { browsers.sortedInsert(this, UltralightBrowser::priority) }
 
+    fun dropFiles(paths: List<String>, windowX: Float, windowY: Float) {
+        val x = windowX.toDouble() * mc.window.width / mc.window.screenWidth
+        val y = windowY.toDouble() * mc.window.height / mc.window.screenHeight
+        browsers.firstOrNull { it.acceptsInputAt(x, y) }?.dropFiles(paths, x, y)
+    }
+
     internal fun removeBrowser(browser: UltralightBrowser) {
         browsers.remove(browser)
     }

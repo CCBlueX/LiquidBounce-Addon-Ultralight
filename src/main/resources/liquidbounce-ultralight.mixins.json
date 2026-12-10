@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.ccbluex.liquidbounce.ultralight.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MixinSDLEventHandler"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

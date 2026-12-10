@@ -25,6 +25,9 @@ import net.janrupf.ujr.api.listener.UlMessageSource
 import net.janrupf.ujr.api.listener.UltralightLoadListener
 import net.janrupf.ujr.api.listener.UltralightViewListener
 import org.apache.logging.log4j.LogManager
+import com.google.gson.JsonPrimitive
+import java.io.File
+import java.util.Base64
 import org.joml.component1
 import org.joml.component2
 
@@ -41,6 +44,21 @@ for (const name of ['HTMLMediaElement', 'HTMLAudioElement', 'HTMLVideoElement'])
     if (typeof window[name] === 'undefined') {
         window[name] = class extends HTMLElement {};
     }
+}
+"""
+
+private const val DROP_SCRIPT = """
+(x, y, files) => {
+    const transfer = new DataTransfer();
+    for (const { name, data, lastModified } of files) {
+        const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+        transfer.items.add(new File([bytes], name, { lastModified }));
+    }
+    const target = document.elementFromPoint(x, y) ?? document.documentElement;
+    const init = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, dataTransfer: transfer };
+    target.dispatchEvent(new DragEvent('dragenter', init));
+    const accepted = !target.dispatchEvent(new DragEvent('dragover', init));
+    target.dispatchEvent(new DragEvent(accepted ? 'drop' : 'dragleave', init));
 }
 """
 
@@ -230,6 +248,20 @@ internal class UltralightBrowser(
                 .deltaY((delta * SCROLL_STEP).toInt())
                 .build()
         )
+    }
+
+    internal fun acceptsInputAt(x: Double, y: Double) =
+        visible && inputListener?.acceptor?.acceptsInput() == true &&
+            x >= viewport.x && x < viewport.x + viewport.width &&
+            y >= viewport.y && y < viewport.y + viewport.height
+
+    internal fun dropFiles(paths: List<String>, x: Double, y: Double) {
+        val (localX, localY) = viewport.transform(x, y)
+        val files = paths.map(::File).filter(File::isFile).joinToString(",") { file ->
+            val data = Base64.getEncoder().encodeToString(file.readBytes())
+            "{\"name\":${JsonPrimitive(file.name)},\"data\":\"$data\",\"lastModified\":${file.lastModified()}}"
+        }
+        onRenderThread { view.evaluateScript("($DROP_SCRIPT)($localX, $localY, [$files])") }
     }
 
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) {

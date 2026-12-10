@@ -161,7 +161,9 @@ kotlin {
     }
 
     @OptIn(ExperimentalAbiValidation::class)
-    abiValidation()
+    abiValidation {
+        filters.exclude.byNames.add("net.ccbluex.liquidbounce.ultralight.mixin.**")
+    }
 }
 
 detekt {
