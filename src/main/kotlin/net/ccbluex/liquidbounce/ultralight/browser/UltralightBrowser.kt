@@ -74,6 +74,8 @@ internal class UltralightBrowser(
 
     private val view: UltralightView
 
+    internal val fps = settings.currentFps
+
     @Volatile
     private var currentUrl = url
 
@@ -91,6 +93,7 @@ internal class UltralightBrowser(
             .accelerated(true)
             .transparent(true)
             .initialDeviceScale(quality)
+            .displayId(fps)
             .build()
 
         view = backend.renderer.createView(width, height, config, session)
