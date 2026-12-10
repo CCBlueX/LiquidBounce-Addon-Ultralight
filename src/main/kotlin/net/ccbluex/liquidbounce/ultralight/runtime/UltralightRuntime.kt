@@ -1,6 +1,9 @@
 package net.ccbluex.liquidbounce.ultralight.runtime
 
-import com.google.gson.JsonParser
+import com.google.gson.JsonObject
+import net.ccbluex.liquidbounce.api.core.HttpClient
+import net.ccbluex.liquidbounce.api.core.HttpMethod
+import net.ccbluex.liquidbounce.api.core.bodyAsJson
 import net.ccbluex.liquidbounce.integration.task.type.Task
 import net.ccbluex.liquidbounce.utils.client.env
 import net.sf.sevenzipjbinding.ArchiveFormat
@@ -15,11 +18,7 @@ import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import java.io.File
 import java.io.OutputStream
 import java.io.RandomAccessFile
-import java.net.URI
 import java.net.URLEncoder
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.security.MessageDigest
 
 /**
@@ -82,7 +81,7 @@ internal class UltralightRuntime(folder: File) {
         get() = completeMarker.isFile && completeMarker.readText() == completeContent &&
             runtimeDirectory.isDirectory && nativesJar.isFile
 
-    fun download(task: Task) {
+    suspend fun download(task: Task) {
         val platform = requireNotNull(platform) {
             "Ultralight $ULTRALIGHT_VERSION doesn't support ${System.getProperty("os.name")} on " +
                 System.getProperty("os.arch")
@@ -93,10 +92,11 @@ internal class UltralightRuntime(folder: File) {
 
         // The download API names the platforms like windows-x64 and macos-arm64
         val sdkPlatform = platform.replace("win-", "windows-").replace("mac-", "macos-")
-        val sdk = JsonParser.parseString(fetch(
+        val sdk = HttpClient.request(
             "$SDK_API?platform=${URLEncoder.encode(sdkPlatform, Charsets.UTF_8)}" +
-                "&version=${URLEncoder.encode(ULTRALIGHT_VERSION, Charsets.UTF_8)}&format=json"
-        )).asJsonObject
+                "&version=${URLEncoder.encode(ULTRALIGHT_VERSION, Charsets.UTF_8)}&format=json",
+            HttpMethod.GET
+        ).bodyAsJson<JsonObject>()
 
         val sdkArchive = directory.resolve("sdk.7z")
         downloadFile(task, "Ultralight", sdk.get("url").asString, sdkArchive)
@@ -108,38 +108,16 @@ internal class UltralightRuntime(folder: File) {
         if (!nativesJar.isFile) {
             val nativesUrl = "$NATIVES_URL/$UJR_VERSION/${nativesJar.name}"
             downloadFile(task, "Ultralight Java Reborn", nativesUrl, nativesJar)
-            verify(nativesJar, fetch("$nativesUrl.sha256"))
+            verify(nativesJar, HttpClient.request("$nativesUrl.sha256", HttpMethod.GET).use { it.body.string().trim() })
         }
 
         completeMarker.writeText(completeContent)
     }
 
-    private fun downloadFile(task: Task, name: String, url: String, file: File) {
+    private suspend fun downloadFile(task: Task, name: String, url: String, file: File) {
         val progress = task.getOrCreateFileTask(name)
-        val response = http.send(HttpRequest.newBuilder(URI(url)).build(), HttpResponse.BodyHandlers.ofInputStream())
-        check(response.statusCode() == HTTP_OK) { "Downloading $url failed with ${response.statusCode()}" }
-
-        val length = response.headers().firstValueAsLong("Content-Length").orElse(-1)
-        response.body().use { input ->
-            file.outputStream().use { output ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var read = 0L
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
-                    read += count
-                    progress.update(read, length)
-                }
-            }
-        }
+        HttpClient.download(url, file, progressListener = progress::update)
         progress.isCompleted = true
-    }
-
-    private fun fetch(url: String): String {
-        val response = http.send(HttpRequest.newBuilder(URI(url)).build(), HttpResponse.BodyHandlers.ofString())
-        check(response.statusCode() == HTTP_OK) { "Fetching $url failed with ${response.statusCode()}" }
-        return response.body().trim()
     }
 
     /**
@@ -239,8 +217,6 @@ internal class UltralightRuntime(folder: File) {
     }
 
     companion object {
-        private const val HTTP_OK = 200
-        private val http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
 
         const val ULTRALIGHT_VERSION = "2.0.0-beta.2"
         const val UJR_VERSION = "0.3.0"
