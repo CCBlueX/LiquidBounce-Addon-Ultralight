@@ -84,7 +84,11 @@ internal class UltralightBrowserBackend : BrowserBackend, EventListener {
                 runtime.download(task)
                 mc.execute(whenAvailable)
             }.onFailure {
-                ErrorHandler.fatal(error = it, additionalMessage = "Downloading Ultralight")
+                ErrorHandler.fatal(
+                    error = it,
+                    quickFix = UltralightQuickFixes.DOWNLOAD_FAILED,
+                    additionalMessage = "Downloading Ultralight"
+                )
             }
         }
     }
@@ -94,6 +98,16 @@ internal class UltralightBrowserBackend : BrowserBackend, EventListener {
             return
         }
 
+        runCatching(::startRenderer).onFailure {
+            ErrorHandler.fatal(
+                error = it,
+                quickFix = UltralightQuickFixes.START_FAILED,
+                additionalMessage = "Starting Ultralight"
+            )
+        }
+    }
+
+    private fun startRenderer() {
         logger.info("Starting Ultralight ${UltralightRuntime.ULTRALIGHT_VERSION}, used under its license agreement " +
             "in ${runtime.eula.absolutePath}")
 
