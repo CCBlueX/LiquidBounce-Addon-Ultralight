@@ -1,6 +1,10 @@
+import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
+import java.time.Duration
+
 plugins {
     alias(libs.plugins.fabric.loom)
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.detekt)
 }
 
 base {
@@ -46,12 +50,22 @@ loom.runs.named("clientGameTest") {
     // the log when CI is set.
     systemProperties.put("fabric.noGui", "true")
     environmentVars.put("CI", "true")
+    for (part in listOf("deeplearning", "chat", "discord")) {
+        systemProperties.put("net.ccbluex.liquidbounce.$part.skip", "true")
+    }
+    providers.gradleProperty("benchmark").orNull?.let { backend ->
+        systemProperties.put("net.ccbluex.liquidbounce.browser.backend", backend)
+        systemProperties.put("liquidbounce.ultralight.benchmark", backend)
+    }
 }
 
 // The run directory is wiped before every run and the client then downloads Ultralight into it. Point it at a
 // directory to keep the download in, which gets an `ultralight` folder: -Pgametest.libraries=$HOME/.cache/lb
 tasks.named<JavaExec>("runClientGameTest") {
+    maxHeapSize = "4G"
+    timeout = Duration.ofMinutes(20)
     providers.gradleProperty("gametest.libraries").orNull?.let { environment("LB_BROWSER_LIBRARIES", it) }
+    providers.gradleProperty("graphicsBackend").orNull?.let { args("--graphicsBackend", it) }
 }
 
 // Two things to leave alone here:
@@ -132,6 +146,8 @@ java {
 }
 
 kotlin {
+    explicitApi()
+
     compilerOptions {
         jvmToolchain(libs.versions.jdk.get().toInt())
         // LiquidBounce is compiled with preview features, which marks its classes as pre-release
@@ -139,6 +155,21 @@ kotlin {
         // As in LiquidBounce, whose API uses them
         freeCompilerArgs.add("-Xcompanion-blocks-and-extensions")
     }
+
+    target.compilations.named("gametest") {
+        associateWith(target.compilations.getByName("main"))
+    }
+
+    @OptIn(ExperimentalAbiValidation::class)
+    abiValidation {
+        filters.exclude.byNames.add("net.ccbluex.liquidbounce.ultralight.mixin.**")
+    }
+}
+
+detekt {
+    config.setFrom(file("config/detekt/detekt.yml"))
+    buildUponDefaultConfig = true
+    source.from("src/gametest/kotlin")
 }
 
 tasks.jar {

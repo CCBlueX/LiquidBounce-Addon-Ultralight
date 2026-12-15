@@ -1,4 +1,4 @@
-package net.ccbluex.liquidbounce.ultralight
+package net.ccbluex.liquidbounce.ultralight.browser
 
 import com.mojang.blaze3d.systems.RenderSystem
 import net.ccbluex.liquidbounce.integration.backend.BrowserTexture
@@ -11,6 +11,7 @@ import net.ccbluex.liquidbounce.integration.backend.browser.GlobalBrowserSetting
 import net.ccbluex.liquidbounce.integration.backend.input.InputAcceptor
 import net.ccbluex.liquidbounce.integration.backend.input.InputHandler
 import net.ccbluex.liquidbounce.integration.backend.input.InputListener
+import net.ccbluex.liquidbounce.ultralight.backend.UltralightBrowserBackend
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.janrupf.ujr.api.UltralightMouseEventBuilder
 import net.janrupf.ujr.api.UltralightScrollEventBuilder
@@ -24,6 +25,9 @@ import net.janrupf.ujr.api.listener.UlMessageSource
 import net.janrupf.ujr.api.listener.UltralightLoadListener
 import net.janrupf.ujr.api.listener.UltralightViewListener
 import org.apache.logging.log4j.LogManager
+import com.google.gson.JsonPrimitive
+import java.io.File
+import java.util.Base64
 import org.joml.component1
 import org.joml.component2
 
@@ -35,11 +39,91 @@ private const val SCROLL_STEP = 50
 /**
  * Ultralight's WebKit is built without media elements, but pages still check for them, Svelte for example.
  */
+private const val URL_MARKER = "liquidbounce-url:"
+
+private const val URL_SCRIPT = """
+for (const name of ['pushState', 'replaceState']) {
+    const original = history[name];
+    history[name] = function (...values) {
+        const result = original.apply(this, values);
+        console.debug('$URL_MARKER' + location.href);
+        return result;
+    };
+}
+for (const type of ['hashchange', 'popstate']) {
+    addEventListener(type, () => console.debug('$URL_MARKER' + location.href));
+}
+"""
+
+private const val DRAG_SCRIPT = """
+(() => {
+    let pending = null;
+    let drag = null;
+    let over = null;
+    const fire = (target, type, event) => target.dispatchEvent(new DragEvent(type, {
+        bubbles: true, cancelable: true, composed: true, clientX: event.clientX, clientY: event.clientY,
+        screenX: event.screenX, screenY: event.screenY, dataTransfer: drag.transfer
+    }));
+    addEventListener('mousedown', (event) => {
+        const source = event.button === 0 && event.target instanceof Element
+            ? event.target.closest('[draggable="true"]') : null;
+        pending = source && { source, x: event.clientX, y: event.clientY };
+    }, true);
+    addEventListener('mousemove', (event) => {
+        if (pending && Math.hypot(event.clientX - pending.x, event.clientY - pending.y) > 4) {
+            drag = { source: pending.source, transfer: new DataTransfer(), accepted: false };
+            pending = null;
+            if (!fire(drag.source, 'dragstart', event)) {
+                drag = null;
+            }
+        }
+        if (!drag) {
+            return;
+        }
+        event.stopImmediatePropagation();
+        fire(drag.source, 'drag', event);
+        const target = document.elementFromPoint(event.clientX, event.clientY);
+        if (target !== over) {
+            if (target) fire(target, 'dragenter', event);
+            if (over) fire(over, 'dragleave', event);
+            over = target;
+        }
+        drag.accepted = over ? !fire(over, 'dragover', event) : false;
+    }, true);
+    addEventListener('mouseup', (event) => {
+        pending = null;
+        if (!drag) {
+            return;
+        }
+        event.stopImmediatePropagation();
+        if (over) fire(over, drag.accepted ? 'drop' : 'dragleave', event);
+        fire(drag.source, 'dragend', event);
+        drag = null;
+        over = null;
+    }, true);
+})();
+"""
+
 private const val MEDIA_ELEMENTS_SCRIPT = """
 for (const name of ['HTMLMediaElement', 'HTMLAudioElement', 'HTMLVideoElement']) {
     if (typeof window[name] === 'undefined') {
         window[name] = class extends HTMLElement {};
     }
+}
+"""
+
+private const val DROP_SCRIPT = """
+(x, y, files) => {
+    const transfer = new DataTransfer();
+    for (const { name, data, lastModified } of files) {
+        const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+        transfer.items.add(new File([bytes], name, { lastModified }));
+    }
+    const target = document.elementFromPoint(x, y) ?? document.documentElement;
+    const init = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, dataTransfer: transfer };
+    target.dispatchEvent(new DragEvent('dragenter', init));
+    const accepted = !target.dispatchEvent(new DragEvent('dragover', init));
+    target.dispatchEvent(new DragEvent(accepted ? 'drop' : 'dragleave', init));
 }
 """
 
@@ -50,7 +134,7 @@ for (const name of ['HTMLMediaElement', 'HTMLAudioElement', 'HTMLVideoElement'])
  * backend drives Ultralight on.
  */
 @Suppress("TooManyFunctions")
-class UltralightBrowser internal constructor(
+internal class UltralightBrowser(
     private val backend: UltralightBrowserBackend,
     url: String,
     viewport: BrowserViewport,
@@ -73,6 +157,8 @@ class UltralightBrowser internal constructor(
 
     private val view: UltralightView
 
+    internal val fps = settings.currentFps
+
     @Volatile
     private var currentUrl = url
 
@@ -90,6 +176,7 @@ class UltralightBrowser internal constructor(
             .accelerated(true)
             .transparent(true)
             .initialDeviceScale(quality)
+            .displayId(fps)
             .build()
 
         view = backend.renderer.createView(width, height, config, session)
@@ -228,6 +315,20 @@ class UltralightBrowser internal constructor(
         )
     }
 
+    internal fun acceptsInputAt(x: Double, y: Double) =
+        visible && inputListener?.acceptor?.acceptsInput() == true &&
+            x >= viewport.x && x < viewport.x + viewport.width &&
+            y >= viewport.y && y < viewport.y + viewport.height
+
+    internal fun dropFiles(paths: List<String>, x: Double, y: Double) {
+        val (localX, localY) = viewport.transform(x, y)
+        val files = paths.map(::File).filter(File::isFile).joinToString(",") { file ->
+            val data = Base64.getEncoder().encodeToString(file.readBytes())
+            "{\"name\":${JsonPrimitive(file.name)},\"data\":\"$data\",\"lastModified\":${file.lastModified()}}"
+        }
+        onRenderThread { view.evaluateScript("($DROP_SCRIPT)($localX, $localY, [$files])") }
+    }
+
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) {
         view.focus()
         UltralightInput.keyEvents(true, keyCode, scanCode, modifiers).forEach(view::fireKeyEvent)
@@ -263,6 +364,8 @@ class UltralightBrowser internal constructor(
             // Runs before any script of the page
             if (isMainFrame) {
                 view.evaluateScript(MEDIA_ELEMENTS_SCRIPT)
+                view.evaluateScript(URL_SCRIPT)
+                view.evaluateScript(DRAG_SCRIPT)
             }
         }
 
@@ -307,6 +410,11 @@ class UltralightBrowser internal constructor(
             columnNumber: Long,
             sourceId: String
         ) {
+            if (message.startsWith(URL_MARKER)) {
+                currentUrl = message.removePrefix(URL_MARKER)
+                return
+            }
+
             val text = "[console] $message ($sourceId:$lineNumber:$columnNumber)"
             if (level == UlMessageLevel.ERROR || level == UlMessageLevel.WARNING) {
                 logger.warn(text)

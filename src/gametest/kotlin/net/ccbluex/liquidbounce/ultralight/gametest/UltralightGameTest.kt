@@ -9,8 +9,9 @@ import net.ccbluex.liquidbounce.integration.screen.ScreenManager
 import net.ccbluex.liquidbounce.integration.screen.impl.CustomStandaloneMinecraftScreen
 import net.ccbluex.liquidbounce.integration.theme.ThemeManager
 import net.ccbluex.liquidbounce.render.splash.Splash
+import net.ccbluex.liquidbounce.render.splash.SplashPhaseScreen
 import net.ccbluex.liquidbounce.render.splash.SplashTimeline
-import net.ccbluex.liquidbounce.ultralight.UltralightBrowserBackend
+import net.ccbluex.liquidbounce.ultralight.backend.UltralightBrowserBackend
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.Minecraft
@@ -23,10 +24,17 @@ import net.minecraft.client.gui.screens.TitleScreen
 class UltralightGameTest : FabricClientGameTest {
 
     override fun runTest(context: ClientGameTestContext) {
+        if (BrowserBenchmark.backend != null) {
+            return BrowserBenchmark.run(context)
+        }
+
         context.input.resizeWindow(1600, 900)
 
         // Nothing was picked yet, so the client asks before it loads either browser; it takes keys once its text shows
-        context.waitFor({ it.gui.screen() is BrowserSelectionScreen && Splash.isSettled(SplashTimeline.Phase.CHOICE) }, 20 * 120)
+        context.waitFor(
+            { it.gui.screen() is BrowserSelectionScreen && Splash.isSettled(SplashTimeline.Phase.CHOICE) },
+            20 * 120
+        )
         context.waitTicks(20)
         context.takeScreenshot("Selection")
 
@@ -40,6 +48,7 @@ class UltralightGameTest : FabricClientGameTest {
         check(BrowserBackendManager.backend is UltralightBrowserBackend) {
             "The client uses ${BrowserBackendManager.backend} instead of Ultralight"
         }
+        context.waitFor({ it.gui.screen() !is SplashPhaseScreen && it.gui.overlay() == null }, 20 * 60)
         // The title page animates in
         context.waitTicks(60)
         context.takeScreenshot("Title")
@@ -49,7 +58,10 @@ class UltralightGameTest : FabricClientGameTest {
         context.client { client ->
             client.gui.setScreen(CustomStandaloneMinecraftScreen(CustomScreenType.CLICK_GUI))
         }
-        context.waitFor({ (it.gui.screen() as? CustomStandaloneMinecraftScreen)?.browser?.state is BrowserState.Success }, 20 * 60)
+        context.waitFor(
+            { (it.gui.screen() as? CustomStandaloneMinecraftScreen)?.browser?.state is BrowserState.Success },
+            20 * 60
+        )
         context.waitTicks(60)
         context.takeScreenshot("ClickGui")
 

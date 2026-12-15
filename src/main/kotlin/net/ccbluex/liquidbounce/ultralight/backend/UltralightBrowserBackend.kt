@@ -1,5 +1,8 @@
-package net.ccbluex.liquidbounce.ultralight
+package net.ccbluex.liquidbounce.ultralight.backend
 
+import java.io.File
+import java.net.URLClassLoader
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.integration.backend.BrowserBackend
@@ -7,6 +10,13 @@ import net.ccbluex.liquidbounce.integration.backend.browser.BrowserSettings
 import net.ccbluex.liquidbounce.integration.backend.browser.BrowserViewport
 import net.ccbluex.liquidbounce.integration.backend.input.InputAcceptor
 import net.ccbluex.liquidbounce.integration.task.TaskManager
+import net.ccbluex.liquidbounce.ultralight.browser.UltralightBrowser
+import net.ccbluex.liquidbounce.ultralight.gpu.UltralightGpuDriver
+import net.ccbluex.liquidbounce.ultralight.gpu.UltralightPipelines
+import net.ccbluex.liquidbounce.ultralight.platform.UltralightClipboardBridge
+import net.ccbluex.liquidbounce.ultralight.platform.UltralightFilesystemBridge
+import net.ccbluex.liquidbounce.ultralight.platform.UltralightLoggerBridge
+import net.ccbluex.liquidbounce.ultralight.runtime.UltralightRuntime
 import net.ccbluex.liquidbounce.utils.client.env
 import net.ccbluex.liquidbounce.utils.client.error.ErrorHandler
 import net.ccbluex.liquidbounce.utils.client.mc
@@ -22,8 +32,6 @@ import net.janrupf.ujr.core.platform.option.std.CommonPlatformOptions
 import net.janrupf.ujr.platform.jni.JniPlatformOptions
 import net.janrupf.ujr.platform.jni.UJRJniPlatformProviderFactory
 import org.apache.logging.log4j.LogManager
-import java.io.File
-import java.net.URLClassLoader
 
 /**
  * A lightweight browser backend based on Ultralight, a WebKit based HTML renderer made for games.
@@ -37,7 +45,7 @@ import java.net.URLClassLoader
  * @see <a href="https://ultralig.ht">Ultralight</a>
  * @see <a href="https://github.com/CCBlueX/ultralight-java-reborn">Ultralight Java Reborn</a>
  */
-class UltralightBrowserBackend : BrowserBackend, EventListener {
+internal class UltralightBrowserBackend : BrowserBackend, EventListener {
 
     private val folder = ConfigSystem.rootFolder.resolve("ultralight")
 
@@ -61,6 +69,8 @@ class UltralightBrowserBackend : BrowserBackend, EventListener {
     override val isInitialized: Boolean
         get() = rendererInstance != null
     override val browsers = mutableListOf<UltralightBrowser>()
+
+    private val nextRefresh = Int2LongOpenHashMap().apply { defaultReturnValue(Long.MIN_VALUE) }
     override val supportsIncognito = true
 
     override fun makeDependenciesAvailable(taskManager: TaskManager, whenAvailable: () -> Unit) {
@@ -74,7 +84,11 @@ class UltralightBrowserBackend : BrowserBackend, EventListener {
                 runtime.download(task)
                 mc.execute(whenAvailable)
             }.onFailure {
-                ErrorHandler.fatal(error = it, additionalMessage = "Downloading Ultralight")
+                ErrorHandler.fatal(
+                    error = it,
+                    quickFix = UltralightQuickFixes.DOWNLOAD_FAILED,
+                    additionalMessage = "Downloading Ultralight"
+                )
             }
         }
     }
@@ -84,6 +98,16 @@ class UltralightBrowserBackend : BrowserBackend, EventListener {
             return
         }
 
+        runCatching(::startRenderer).onFailure {
+            ErrorHandler.fatal(
+                error = it,
+                quickFix = UltralightQuickFixes.START_FAILED,
+                additionalMessage = "Starting Ultralight"
+            )
+        }
+    }
+
+    private fun startRenderer() {
         logger.info("Starting Ultralight ${UltralightRuntime.ULTRALIGHT_VERSION}, used under its license agreement " +
             "in ${runtime.eula.absolutePath}")
 
@@ -138,9 +162,21 @@ class UltralightBrowserBackend : BrowserBackend, EventListener {
 
         try {
             renderer.update()
-            renderer.refreshDisplay(0)
-            // Draws the pages through the GPU driver
-            renderer.render()
+
+            val now = System.nanoTime()
+            var isDue = false
+            for (browser in browsers) {
+                val fps = browser.fps
+                if (now >= nextRefresh.get(fps)) {
+                    nextRefresh.put(fps, now + 1_000_000_000L / fps)
+                    renderer.refreshDisplay(fps)
+                    isDue = true
+                }
+            }
+            if (isDue) {
+                // Draws the pages through the GPU driver
+                renderer.render()
+            }
         } catch (e: Exception) {
             logger.error("Failed to render the browsers", e)
         }
@@ -155,6 +191,12 @@ class UltralightBrowserBackend : BrowserBackend, EventListener {
         inputAcceptor: InputAcceptor?
     ) = UltralightBrowser(this, url, position, settings, priority, incognito, inputAcceptor)
         .apply { browsers.sortedInsert(this, UltralightBrowser::priority) }
+
+    fun dropFiles(paths: List<String>, windowX: Float, windowY: Float) {
+        val x = windowX.toDouble() * mc.window.width / mc.window.screenWidth
+        val y = windowY.toDouble() * mc.window.height / mc.window.screenHeight
+        browsers.firstOrNull { it.acceptsInputAt(x, y) }?.dropFiles(paths, x, y)
+    }
 
     internal fun removeBrowser(browser: UltralightBrowser) {
         browsers.remove(browser)
