@@ -1,4 +1,3 @@
-import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 import java.time.Duration
 
 plugins {
@@ -158,11 +157,6 @@ kotlin {
 
     target.compilations.named("gametest") {
         associateWith(target.compilations.getByName("main"))
-    }
-
-    @OptIn(ExperimentalAbiValidation::class)
-    abiValidation {
-        filters.exclude.byNames.add("net.ccbluex.liquidbounce.ultralight.mixin.**")
     }
 }
 
