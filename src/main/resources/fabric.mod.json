@@ -19,9 +19,6 @@
       "net.ccbluex.liquidbounce.ultralight.UltralightAddon"
     ]
   },
-  "mixins": [
-    "liquidbounce-ultralight.mixins.json"
-  ],
   "accessWidener": "liquidbounce-ultralight.accesswidener",
   "depends": {
     "minecraft": "~${minecraft_version}",

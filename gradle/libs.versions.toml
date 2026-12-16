@@ -11,7 +11,7 @@ detekt = "2.0.0-alpha.6"
 
 # The add-on compiles against the client itself; there is no separate API artifact.
 # Use `<version>+<mc>` for a release or `<version>+<mc>-SNAPSHOT` to track main.
-liquidbounce = "0.43.0+26.3"
+liquidbounce = "0.43.1+26.3-SNAPSHOT"
 
 # Bundled into the add-on: the bindings, whose natives come with the Ultralight runtime
 ujr = "0.3.0"
